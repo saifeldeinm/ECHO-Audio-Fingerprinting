@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ECHO — Audio Fingerprinting &amp; Song Recognition</title>
+    <style>
+        :root {
+            --bg: #070b14;
+            --panel: #0f172a;
+            --panel-2: #131f38;
+            --border: rgba(148, 163, 184, 0.16);
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-2: #818cf8;
+            --green: #10b981;
+            --amber: #f59e0b;
+            --red: #f43f5e;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+            background: radial-gradient(circle at 15% 0%, #172554 0%, var(--bg) 45%);
+            color: var(--text);
+            min-height: 100vh;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 1320px;
+            margin: 0 auto;
+            padding: 24px 20px 48px;
+        }
+
+        /* Header */
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding-bottom: 20px;
+            margin-bottom: 24px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .logo-ring {
+            width: 46px;
+            height: 46px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-2));
+            display: grid;
+            place-items: center;
+            font-weight: 900;
+            font-size: 20px;
+            color: #020617;
+            box-shadow: 0 0 28px rgba(56, 189, 248, 0.35);
+        }
+
+        .brand h1 {
+            font-size: 22px;
+            letter-spacing: 0.8px;
+            font-weight: 800;
+        }
+
+        .brand p {
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .stats-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .stat-pill {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 8px 14px;
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+            .stat-pill strong {
+                color: var(--text);
+                font-size: 14px;
+                margin-left: 6px;
+            }
+
+        /* Cards & Grid */
+        .grid-top {
+            display: grid;
+            grid-template-columns: 1.05fr 1.25fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 960px) {
+            .grid-top, .grid-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .card-title {
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-sub {
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        /* Status Badge */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            background: rgba(148, 163, 184, 0.14);
+            color: var(--muted);
+        }
+
+            .badge .dot {
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                background: currentColor;
+            }
+
+            .badge.listening {
+                background: rgba(56, 189, 248, 0.18);
+                color: var(--accent);
+            }
+
+                .badge.listening .dot {
+                    animation: pulseDot 1s infinite;
+                }
+
+            .badge.processing {
+                background: rgba(129, 140, 248, 0.2);
+                color: var(--accent-2);
+            }
+
+            .badge.recognized {
+                background: rgba(16, 185, 129, 0.18);
+                color: var(--green);
+            }
+
+            .badge.keep {
+                background: rgba(245, 158, 11, 0.2);
+                color: var(--amber);
+            }
+
+            .badge.rejected {
+                background: rgba(244, 63, 94, 0.18);
+                color: var(--red);
+            }
+
+        @keyframes pulseDot {
+            0%, 100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+
+            50% {
+                transform: scale(1.6);
+                opacity: 0.4;
+            }
+        }
+
+        /* Live Mic Control Center */
+        .mic-center {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 12px 0 8px;
+            gap: 16px;
+        }
+
+        .mic-btn {
+            width: 122px;
+            height: 122px;
+            border-radius: 50%;
+            border: 2px solid rgba(56, 189, 248, 0.5);
+            background: radial-gradient(circle at 30% 30%, #1d4ed8, #0f172a);
+            color: #fff;
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+            box-shadow: 0 0 32px rgba(56, 189, 248, 0.22);
+        }
+
+            .mic-btn:hover {
+                transform: scale(1.04);
+                box-shadow: 0 0 42px rgba(56, 189, 248, 0.4);
+            }
+
+            .mic-btn.active {
+                background: radial-gradient(circle at 30% 30%, #e11d48, #4c0519);
+                border-color: #fb7185;
+                animation: micPulse 1.5s infinite;
+            }
+
+        @keyframes micPulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.55);
+            }
+
+            70% {
+                box-shadow: 0 0 0 22px rgba(244, 63, 94, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(244, 63, 94, 0);
+            }
+        }
+
+        .mic-icon {
+            font-size: 32px;
+            line-height: 1;
+        }
+
+        .meter-wrap {
+            width: 100%;
+            max-width: 380px;
+        }
+
+        .meter-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        .meter-track {
+            width: 100%;
+            height: 8px;
+            border-radius: 999px;
+            background: #1e293b;
+            overflow: hidden;
+        }
+
+        .meter-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, var(--accent), var(--green));
+            transition: width 0.08s linear;
+        }
+
+        .offline-row {
+            width: 100%;
+            border-top: 1px solid var(--border);
+            padding-top: 14px;
+            margin-top: 6px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        /* Buttons & Inputs */
+        .btn {
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--text);
+            padding: 8px 14px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+            .btn:hover {
+                background: #1e293b;
+                border-color: rgba(56, 189, 248, 0.5);
+            }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #0284c7, #4f46e5);
+            border: none;
+            color: #fff;
+        }
+
+            .btn-primary:hover {
+                filter: brightness(1.1);
+            }
+
+        .btn-danger {
+            color: #fda4af;
+            border-color: rgba(244, 63, 94, 0.35);
+        }
+
+            .btn-danger:hover {
+                background: rgba(244, 63, 94, 0.16);
+            }
+
+        .btn-sm {
+            padding: 5px 10px;
+            font-size: 12px;
+            border-radius: 8px;
+        }
+
+        input[type="text"], input[type="file"] {
+            background: #0b1220;
+            border: 1px solid var(--border);
+            color: var(--text);
+            border-radius: 9px;
+            padding: 8px 11px;
+            font-size: 13px;
+            outline: none;
+        }
+
+            input[type="text"]:focus {
+                border-color: var(--accent);
+            }
+
+        /* Result Card */
+        .result-hero {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            height: calc(100% - 34px);
+            justify-content: space-between;
+        }
+
+        .track-display {
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.7), rgba(15, 23, 42, 0.9));
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px;
+        }
+
+        .track-title {
+            font-size: 24px;
+            font-weight: 800;
+            color: #fff;
+            margin-bottom: 4px;
+            word-break: break-word;
+        }
+
+        .track-artist {
+            font-size: 15px;
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .track-reason {
+            font-size: 13px;
+            color: var(--muted);
+            margin-top: 8px;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        @media (max-width: 600px) {
+            .metrics-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .metric-box {
+            background: rgba(11, 18, 32, 0.85);
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            padding: 10px 12px;
+        }
+
+        .metric-label {
+            font-size: 11px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .metric-val {
+            font-size: 17px;
+            font-weight: 800;
+            margin-top: 2px;
+            color: var(--text);
+        }
+
+        /* Canvases */
+        .canvas-box {
+            position: relative;
+            background: #050811;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            height: 230px;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .canvas-legend {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: var(--muted);
+            margin-top: 8px;
+        }
+
+        /* Tables */
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        th {
+            text-align: left;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--muted);
+            padding: 9px 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        td {
+            padding: 9px 10px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+            vertical-align: middle;
+        }
+
+        tr.top-row td {
+            background: rgba(16, 185, 129, 0.08);
+        }
+
+        /* Histogram bars */
+        .hist-chart {
+            display: flex;
+            align-items: flex-end;
+            gap: 8px;
+            height: 150px;
+            padding: 14px 10px 6px;
+            background: #050811;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            margin-bottom: 14px;
+        }
+
+        .hist-col {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100%;
+            justify-content: flex-end;
+            gap: 4px;
+            min-width: 28px;
+        }
+
+        .hist-bar {
+            width: 100%;
+            max-width: 34px;
+            border-radius: 6px 6px 2px 2px;
+            background: #334155;
+            transition: height 0.3s ease;
+        }
+
+            .hist-bar.dominant {
+                background: linear-gradient(180deg, #38bdf8, #10b981);
+                box-shadow: 0 0 14px rgba(16, 185, 129, 0.45);
+            }
+
+        .hist-val {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .hist-lbl {
+            font-size: 10px;
+            color: var(--muted);
+        }
+
+        /* Benchmark bars */
+        .bench-row {
+            margin-bottom: 14px;
+        }
+
+        .bench-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            margin-bottom: 5px;
+        }
+
+        .bench-track {
+            height: 16px;
+            border-radius: 999px;
+            background: #0b1220;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+
+        .bench-fill-fast {
+            height: 100%;
+            background: linear-gradient(90deg, #10b981, #38bdf8);
+            border-radius: 999px;
+        }
+
+        .bench-fill-slow {
+            height: 100%;
+            background: linear-gradient(90deg, #f59e0b, #f43f5e);
+            border-radius: 999px;
+        }
+
+        .speedup-banner {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            border-radius: 10px;
+            background: rgba(16, 185, 129, 0.14);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            color: #6ee7b7;
+            font-weight: 700;
+            font-size: 14px;
+        }
+
+        .add-form {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 14px;
+            padding: 12px;
+            background: rgba(11, 18, 32, 0.7);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            align-items: center;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 22px;
+            right: 22px;
+            background: #1e293b;
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            color: #fff;
+            padding: 11px 16px;
+            border-radius: 12px;
+            font-size: 13px;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(12px);
+            transition: all 0.25s;
+            z-index: 999;
+        }
+
+            .toast.show {
+                opacity: 1;
+                transform: translateY(0);
+            }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- HEADER -->
+        <header>
+            <div class="brand">
+                <div class="logo-ring">E</div>
+                <div>
+                    <h1>ECHO</h1>
+                    <p>Audio Fingerprinting &amp; Song Recognition Engine (C++20 Custom Data Structures)</p>
+                </div>
+            </div>
+            <div class="stats-strip">
+                <div class="stat-pill">Tracks<strong id="statTracks">0</strong></div>
+                <div class="stat-pill">Unique Keys<strong id="statKeys">0</strong></div>
+                <div class="stat-pill">Postings<strong id="statPostings">0</strong></div>
+                <div class="stat-pill">Load Factor<strong id="statLoad">0.00</strong></div>
+                <div class="stat-pill">Ring Overruns<strong id="statOverruns">0</strong></div>
+            </div>
+        </header>
+
+        <!-- TOP ROW: LIVE MIC + RESULT CARD -->
+        <div class="grid-top">
+            <section class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Live Microphone &amp; Audio Capture</div>
+                        <div class="card-sub">Incremental recognition via SPSC Ring Buffer &amp; Worker Thread</div>
+                    </div>
+                    <span id="stateBadge" class="badge"><span class="dot"></span><span id="stateText">Idle</span></span>
+                </div>
+
+                <div class="mic-center">
+                    <button id="micBtn" class="mic-btn" type="button">
+                        <span class="mic-icon" id="micIcon">&#127908;</span>
+                        <span id="micBtnLabel">Start Listening</span>
+                    </button>
+
+                    <div class="meter-wrap">
+                        <div class="meter-meta">
+                            <span id="liveHint">Press Start and play a song from the local library</span>
+                            <span id="liveTimer">0.0s / 12.0s</span>
+                        </div>
+                        <div class="meter-track">
+                            <div id="meterFill" class="meter-fill"></div>
+                        </div>
+                    </div>
+
+                    <div class="offline-row">
+                        <span class="card-sub">Offline File Query (Backup Demo):</span>
+                        <input id="offlineWavInput" type="file" accept=".wav,audio/wav" style="max-width: 220px;" />
+                        <button id="offlineTestBtn" class="btn btn-primary" type="button">Recognize WAV</button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Recognition Result Card</div>
+                        <div class="card-sub">Decision requires all 4 evidence criteria (never guesses from top score alone)</div>
+                    </div>
+                    <span id="resultBadge" class="badge"><span class="dot"></span><span id="resultBadgeText">Ready</span></span>
+                </div>
+
+                <div class="result-hero">
+                    <div class="track-display">
+                        <div id="resTitle" class="track-title">Waiting for audio...</div>
+                        <div id="resArtist" class="track-artist"></div>
+                        <div id="resReason" class="track-reason">Start live listening or choose a WAV clip to inspect fingerprints and offset alignment.</div>
+                    </div>
+
+                    <div class="metrics-grid">
+                        <div class="metric-box">
+                            <div class="metric-label">Evidence Score</div>
+                            <div id="mScore" class="metric-val">--</div>
+                        </div>
+                        <div class="metric-box">
+                            <div class="metric-label">Matched Offset</div>
+                            <div id="mOffset" class="metric-val">--</div>
+                        </div>
+                        <div class="metric-box">
+                            <div class="metric-label">Engine Latency</div>
+                            <div id="mLatency" class="metric-val">--</div>
+                        </div>
+                        <div class="metric-box">
+                            <div class="metric-label">Runner-up Margin</div>
+                            <div id="mMargin" class="metric-val">--</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- MIDDLE ROW: SPECTROGRAM & CONSTELLATION -->
+        <div class="grid-2">
+            <section class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Live Spectrogram (STFT / Custom Radix-2 FFT)</div>
+                        <div class="card-sub">4096-sample Hann window, 50% overlap, 108 Hz &ndash; 5 kHz</div>
+                    </div>
+                    <span class="card-sub" id="specMeta">-- frames</span>
+                </div>
+                <div class="canvas-box">
+                    <canvas id="specCanvas"></canvas>
+                </div>
+                <div class="canvas-legend">
+                    <span>Y-Axis: Frequency (0.1 &ndash; 5.0 kHz)</span>
+                    <span>X-Axis: Time Frames</span>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Fingerprint Constellation (Monotonic Deque Peaks)</div>
+                        <div class="card-sub">Spectral peaks (gold) paired into 32-bit anchor-target landmarks (cyan)</div>
+                    </div>
+                    <span class="card-sub" id="constMeta">0 peaks &middot; 0 keys</span>
+                </div>
+                <div class="canvas-box">
+                    <canvas id="constCanvas"></canvas>
+                </div>
+                <div class="canvas-legend">
+                    <span>Gold Dots: Local 2D Spectral Maxima</span>
+                    <span>Cyan Vectors: (f1, f2, &Delta;t) Keys</span>
+                </div>
+            </section>
+        </div>
+
+        <!-- MATCHING ANALYSIS -->
+        <section class="card" style="margin-bottom: 20px;">
+            <div class="card-header">
+                <div>
+                    <div class="card-title">Matching Analysis &amp; Offset Histogram (Bounded Top-K Min-Heap)</div>
+                    <div class="card-sub">Shows time-offset vote concentration for the top candidate vs. runner-up tracks</div>
+                </div>
+                <span class="card-sub" id="histMeta">Dominant offset spike confirms true alignment</span>
+            </div>
+
+            <div id="histChart" class="hist-chart">
+                <div style="margin:auto;color:var(--muted);font-size:13px;">Run a recognition query to view the Offset Histogram distribution.</div>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th>Candidate Track</th>
+                            <th>Dominant Votes</th>
+                            <th>Distinct Keys</th>
+                            <th>Dominant Offset</th>
+                            <th>Concentration</th>
+                            <th>Time Coverage</th>
+                            <th>Evidence Score</th>
+                        </tr>
+                    </thead>
+                    <tbody id="candidatesBody">
+                        <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:16px;">No query data yet.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- BOTTOM ROW: LIBRARY MANAGER (CRUD) & BENCHMARK -->
+        <div class="grid-2">
+            <section class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Local WAV Library Manager (CRUD)</div>
+                        <div class="card-sub">Add, edit metadata, delete tracks, or rescan <code>library/</code></div>
+                    </div>
+                    <button id="rescanBtn" class="btn btn-sm" type="button">Rescan Folder</button>
+                </div>
+
+                <div class="add-form">
+                    <input id="addWavFile" type="file" accept=".wav,audio/wav" style="flex: 1; min-width: 170px;" />
+                    <input id="addTitle" type="text" placeholder="Song Title (optional)" style="width: 150px;" />
+                    <input id="addArtist" type="text" placeholder="Artist (optional)" style="width: 140px;" />
+                    <button id="addTrackBtn" class="btn btn-primary btn-sm" type="button">+ Add WAV</button>
+                </div>
+
+                <div class="table-wrap" style="max-height: 290px; overflow-y: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Title &amp; Artist</th>
+                                <th>Duration</th>
+                                <th>Keys</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="libraryBody">
+                            <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px;">Loading library...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Complexity Benchmark: Inverted Index vs. Linear Scan</div>
+                        <div class="card-sub">Compares custom O(1)-lookup Hash Index against O(N) full scan on the same query</div>
+                    </div>
+                    <button id="benchBtn" class="btn btn-primary btn-sm" type="button">Run Benchmark</button>
+                </div>
+
+                <div id="benchContent" style="padding-top: 8px;">
+                    <p class="card-sub" style="margin-bottom: 14px;">
+                        Click <strong>Run Benchmark</strong> after indexing tracks (or running a query) to measure actual query latency in milliseconds on your machine.
+                    </p>
+                    <div class="bench-row">
+                        <div class="bench-meta">
+                            <span><strong>Custom Inverted Hash Index</strong> — O(Q) lookups</span>
+                            <span id="benchIdxMs">-- ms</span>
+                        </div>
+                        <div class="bench-track"><div id="benchIdxBar" class="bench-fill-fast" style="width: 0%;"></div></div>
+                    </div>
+                    <div class="bench-row">
+                        <div class="bench-meta">
+                            <span><strong>Linear Scan Baseline</strong> — O(N) full pass</span>
+                            <span id="benchLinMs">-- ms</span>
+                        </div>
+                        <div class="bench-track"><div id="benchLinBar" class="bench-fill-slow" style="width: 0%;"></div></div>
+                    </div>
+                    <div id="benchSummary" style="margin-top: 16px;"></div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+        (() => {
+        const MAX_LISTEN_SEC = 12.0;
+        const POLL_INTERVAL_MS = 1300;
+        const MIN_POLL_SEC = 2.2;
+
+        let isListening = false;
+        let audioCtx = null;
+        let mediaStream = null;
+        let scriptNode = null;
+        let silentGain = null;
+        let capturedChunks = [];
+        let totalCapturedSamples = 0;
+        let listenStartTime = 0;
+        let pollTimer = null;
+        let uiTimer = null;
+        let requestInFlight = false;
+        let recognizedThisSession = false;
+
+        const $ = (id) => document.getElementById(id);
+
+        function showToast(msg) {
+        const t = $("toast");
+        t.textContent = msg;
+        t.classList.add("show");
+        clearTimeout(t._timer);
+        t._timer = setTimeout(() => t.classList.remove("show"), 3200);
+        }
+
+        function formatTime(sec) {
+        if (!Number.isFinite(sec)) return "--";
+        const neg = sec < 0;
+        const abs = Math.abs(sec);
+        const m = Math.floor(abs / 60);
+        const s = Math.floor(abs % 60);
+        return (neg ? "-" : "") + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+        }
+
+        function setAppState(mode, label) {
+        const badge = $("stateBadge");
+        badge.className = "badge " + mode;
+        $("stateText").textContent = label;
+        }
+
+        function setResultBadge(status) {
+        const b = $("resultBadge");
+        if (status === "Recognized") b.className = "badge recognized";
+        else if (status === "Keep Listening") b.className = "badge keep";
+        else b.className = "badge rejected";
+        $("resultBadgeText").textContent = status;
+        }
+
+        // ---- LIBRARY API (CRUD) ----
+        async function refreshLibrary() {
+        try {
+        const resp = await fetch("/api/tracks");
+        const data = await resp.json();
+        $("statTracks").textContent = data.trackCount;
+        $("statKeys").textContent = data.uniqueKeys.toLocaleString();
+        $("statPostings").textContent = data.totalPostings.toLocaleString();
+        $("statLoad").textContent = Number(data.loadFactor).toFixed(2);
+        $("statOverruns").textContent = data.ringBufferOverruns;
+
+        const tbody = $("libraryBody");
+        if (!data.tracks || data.tracks.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px;">No tracks indexed yet. Add .wav files above or place them in the <code>library/</code> folder.</td></tr>';
+        return;
+        }
+
+        tbody.innerHTML = "";
+        for (const tr of data.tracks) {
+        const row = document.createElement("tr");
+        row.innerHTML = `
+        <td>#${tr.id}</td>
+        <td>
+        <div style="font-weight:700;color:#fff;">${escapeHtml(tr.title)}</div>
+        <div style="font-size:12px;color:var(--muted);">${escapeHtml(tr.artist)}</div>
+        </td>
+        <td>${formatTime(tr.durationSec)}</td>
+        <td>${tr.fingerprintCount.toLocaleString()}</td>
+        <td style="white-space:nowrap;">
+        <button class="btn btn-sm" onclick="window.__editTrack(${tr.id}, ${JSON.stringify(tr.title)}, ${JSON.stringify(tr.artist)})">Edit</button>
+        <button class="btn btn-sm btn-danger" onclick="window.__deleteTrack(${tr.id})">Delete</button>
+        </td>
+        `;
+        tbody.appendChild(row);
+        }
+        } catch (e) {
+        showToast("Failed to reach ECHO C++ Server.");
+        }
+        }
+
+        function escapeHtml(s) {
+        return String(s || "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+        }
+
+        window.__editTrack = async (id, oldTitle, oldArtist) => {
+        const newTitle = prompt("Edit Song Title:", oldTitle);
+        if (newTitle === null) return;
+        const newArtist = prompt("Edit Artist Name:", oldArtist);
+        if (newArtist === null) return;
+        const url = `/api/tracks/update?id=${id}&title=${encodeURIComponent(newTitle)}&artist=${encodeURIComponent(newArtist)}`;
+        const resp = await fetch(url, { method: "POST" });
+        const data = await resp.json();
+        if (data.ok) {
+        showToast("Track metadata updated!");
+        refreshLibrary();
+        } else {
+        showToast(data.error || "Update failed.");
+        }
+        };
+
+        window.__deleteTrack = async (id) => {
+        if (!confirm(`Delete Track #${id} from ECHO index?`)) return;
+        const resp = await fetch(`/api/tracks/delete?id=${id}`, { method: "POST" });
+        const data = await resp.json();
+        if (data.ok) {
+        showToast(`Track #${id} deleted.`);
+        refreshLibrary();
+        } else {
+        showToast(data.error || "Delete failed.");
+        }
+        };
+
+        $("addTrackBtn").addEventListener("click", async () => {
+        const fileInput = $("addWavFile");
+        if (!fileInput.files || !fileInput.files[0]) {
+        showToast("Please choose a .wav file first.");
+        return;
+        }
+        const file = fileInput.files[0];
+        const title = $("addTitle").value.trim();
+        const artist = $("addArtist").value.trim();
+        const btn = $("addTrackBtn");
+        btn.disabled = true;
+        btn.textContent = "Indexing...";
+        try {
+        const buf = await file.arrayBuffer();
+        const url = `/api/tracks/add?filename=${encodeURIComponent(file.name)}&title=${encodeURIComponent(title)}&artist=${encodeURIComponent(artist)}`;
+        const resp = await fetch(url, { method: "POST", body: buf });
+        const data = await resp.json();
+        if (data.ok) {
+        showToast(`Indexed "${file.name}" (Track #${data.trackId})`);
+        fileInput.value = "";
+        $("addTitle").value = "";
+        $("addArtist").value = "";
+        refreshLibrary();
+        } else {
+        showToast(data.error || "Could not index WAV file.");
+        }
+        } catch (e) {
+        showToast("Upload failed.");
+        } finally {
+        btn.disabled = false;
+        btn.textContent = "+ Add WAV";
+        }
+        });
+
+        $("rescanBtn").addEventListener("click", async () => {
+        const btn = $("rescanBtn");
+        btn.disabled = true;
+        btn.textContent = "Rescanning...";
+        try {
+        const resp = await fetch("/api/library/rescan", { method: "POST" });
+        const data = await resp.json();
+        showToast(`Library rebuilt: ${data.indexed} tracks indexed.`);
+        refreshLibrary();
+        } finally {
+        btn.disabled = false;
+        btn.textContent = "Rescan Folder";
+        }
+        });
+
+        // ---- RENDER RECOGNITION RESULT & VISUALIZATIONS ----
+        function renderResult(data) {
+        setResultBadge(data.status);
+        $("statOverruns").textContent = data.ringBufferOverruns ?? 0;
+
+        const top = (data.candidates && data.candidates.length > 0) ? data.candidates[0] : null;
+
+        if (data.status === "Recognized" && top) {
+        $("resTitle").textContent = top.title;
+        $("resArtist").textContent = top.artist || "";
+        $("resReason").textContent = data.reason;
+        $("mScore").textContent = Number(top.score).toFixed(1);
+        $("mOffset").textContent = "@" + formatTime(top.offsetSeconds);
+        $("mLatency").textContent = Number(data.latencyMs).toFixed(1) + " ms";
+        $("mMargin").textContent = data.candidates.length > 1 ? Number(data.marginRatio).toFixed(2) + "x" : "Solo";
+        } else if (data.status === "Keep Listening") {
+        $("resTitle").textContent = "Listening & Analyzing...";
+        $("resArtist").textContent = top ? `Leading candidate so far: ${top.title} (${top.dominantVotes} votes)` : "Gathering spectral peaks...";
+        $("resReason").textContent = data.reason;
+        $("mScore").textContent = top ? Number(top.score).toFixed(1) : "0.0";
+        $("mOffset").textContent = top ? "@" + formatTime(top.offsetSeconds) : "--";
+        $("mLatency").textContent = Number(data.latencyMs).toFixed(1) + " ms";
+        $("mMargin").textContent = data.candidates.length > 1 ? Number(data.marginRatio).toFixed(2) + "x" : "--";
+        } else {
+        $("resTitle").textContent = "Not Recognized";
+        $("resArtist").textContent = "";
+        $("resReason").textContent = data.reason || "No reliable match found in the local library.";
+        $("mScore").textContent = top ? Number(top.score).toFixed(1) : "0.0";
+        $("mOffset").textContent = "--";
+        $("mLatency").textContent = Number(data.latencyMs).toFixed(1) + " ms";
+        $("mMargin").textContent = data.candidates && data.candidates.length > 1 ? Number(data.marginRatio).toFixed(2) + "x" : "--";
+        }
+
+        drawSpectrogram(data.spectrogram);
+        drawConstellation(data.spectrogram, data.peaks || [], data.links || []);
+        renderMatchingAnalysis(data.candidates || []);
+        }
+
+        function heatColor(v) {
+        // v in [0, 255] -> Deep Space -> Indigo -> Cyan -> Gold -> White
+        const t = v / 255;
+        if (t < 0.25) {
+        const k = t / 0.25;
+        return [Math.round(7 + 40 * k), Math.round(11 + 10 * k), Math.round(20 + 85 * k)];
+        } else if (t < 0.55) {
+        const k = (t - 0.25) / 0.30;
+        return [Math.round(47 - 30 * k), Math.round(21 + 150 * k), Math.round(105 + 115 * k)];
+        } else if (t < 0.82) {
+        const k = (t - 0.55) / 0.27;
+        return [Math.round(17 + 233 * k), Math.round(171 + 40 * k), Math.round(220 - 170 * k)];
+        } else {
+        const k = (t - 0.82) / 0.18;
+        return [255, Math.round(211 + 44 * k), Math.round(50 + 205 * k)];
+        }
+        }
+
+        function drawSpectrogram(spec) {
+        const canvas = $("specCanvas");
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(180, Math.floor(rect.height * dpr));
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#050811";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        if (!spec || !spec.cols || !spec.rows || !spec.data || spec.data.length === 0) {
+        $("specMeta").textContent = "0 frames";
+        return;
+        }
+        $("specMeta").textContent = `${spec.totalFrames} frames · ${spec.maxBin} bins`;
+
+        const cw = canvas.width / spec.cols;
+        const ch = canvas.height / spec.rows;
+        for (let ry = 0; ry < spec.rows; ry++) {
+        const y = canvas.height - (ry + 1) * ch;
+        for (let cx = 0; cx < spec.cols; cx++) {
+        const val = spec.data[ry * spec.cols + cx];
+        const [r, g, b] = heatColor(val);
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+        ctx.fillRect(Math.floor(cx * cw), Math.floor(y), Math.ceil(cw) + 1, Math.ceil(ch) + 1);
+        }
+        }
+        }
+
+        function drawConstellation(spec, peaks, links) {
+        const canvas = $("constCanvas");
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(180, Math.floor(rect.height * dpr));
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#050811";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Subtle grid
+        ctx.strokeStyle = "rgba(148,163,184,0.08)";
+        ctx.lineWidth = 1;
+        for (let i = 1; i < 6; i++) {
+        const y = (canvas.height * i) / 6;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+        }
+        for (let i = 1; i < 8; i++) {
+        const x = (canvas.width * i) / 8;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+        }
+
+        const totalFrames = Math.max(1, (spec && spec.totalFrames) ? spec.totalFrames : 100);
+        const maxBin = Math.max(50, (spec && spec.maxBin) ? spec.maxBin : 466);
+        const pad = 14 * dpr;
+        const mapX = (t) => pad + (t / totalFrames) * (canvas.width - 2 * pad);
+        const mapY = (f) => canvas.height - pad - (f / maxBin) * (canvas.height - 2 * pad);
+
+        $("constMeta").textContent = `${peaks.length} peaks · ${links.length} pairs shown`;
+
+        // Anchor-target links
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.32)";
+        ctx.lineWidth = 1.1 * dpr;
+        for (const [t1, f1, t2, f2] of links) {
+        ctx.beginPath();
+        ctx.moveTo(mapX(t1), mapY(f1));
+        ctx.lineTo(mapX(t2), mapY(f2));
+        ctx.stroke();
+        }
+
+        // Peak stars
+        ctx.fillStyle = "#facc15";
+        const r = 2.4 * dpr;
+        for (const [t, f] of peaks) {
+        ctx.beginPath();
+        ctx.arc(mapX(t), mapY(f), r, 0, Math.PI * 2);
+        ctx.fill();
+        }
+        }
+
+        function renderMatchingAnalysis(candidates) {
+        const tbody = $("candidatesBody");
+        const histEl = $("histChart");
+
+        if (!candidates || candidates.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:16px;">No candidate tracks matched any fingerprints.</td></tr>';
+        histEl.innerHTML = '<div style="margin:auto;color:var(--muted);font-size:13px;">No offset votes recorded for this query.</div>';
+        return;
+        }
+
+        // Offset histogram for top candidate
+        const top = candidates[0];
+        const bins = top.offsetDistribution || [];
+        if (bins.length > 0) {
+        const maxVotes = Math.max(...bins.map((b) => b.votes), 1);
+        histEl.innerHTML = "";
+        const sortedByOffset = [...bins].sort((a, b) => a.offset - b.offset);
+        for (const b of sortedByOffset) {
+        const isDom = Math.abs(b.offset - top.dominantOffset) <= 1;
+        const pct = Math.max(8, Math.round((b.votes / maxVotes) * 100));
+        const col = document.createElement("div");
+        col.className = "hist-col";
+        col.innerHTML = `
+        <div class="hist-val">${b.votes}</div>
+        <div class="hist-bar ${isDom ? "dominant" : ""}" style="height:${pct}%;"></div>
+        <div class="hist-lbl">${b.offset}</div>
+        `;
+        histEl.appendChild(col);
+        }
+        $("histMeta").textContent = `Top Candidate: ${top.title} — Dominant Offset Bin: ${top.dominantOffset} (${formatTime(top.offsetSeconds)})`;
+        }
+
+        tbody.innerHTML = "";
+        candidates.forEach((c, idx) => {
+        const tr = document.createElement("tr");
+        if (idx === 0) tr.className = "top-row";
+        tr.innerHTML = `
+        <td><strong>#${idx + 1}</strong></td>
+        <td>
+        <div style="font-weight:700;color:#fff;">${escapeHtml(c.title)}</div>
+        <div style="font-size:12px;color:var(--muted);">${escapeHtml(c.artist)}</div>
+        </td>
+        <td><strong>${c.dominantVotes}</strong> <span style="color:var(--muted);font-size:11px;">/ ${c.totalTrackVotes}</span></td>
+        <td>${c.distinctMatches}</td>
+        <td>${formatTime(c.offsetSeconds)} <span style="color:var(--muted);font-size:11px;">(bin ${c.dominantOffset})</span></td>
+        <td>${(c.concentration * 100).toFixed(1)}%</td>
+        <td>${(c.timeCoverage * 100).toFixed(1)}%</td>
+        <td><strong>${Number(c.score).toFixed(2)}</strong></td>
+        `;
+        tbody.appendChild(tr);
+        });
+        }
+
+        // ---- LIVE MICROPHONE CAPTURE & INCREMENTAL POLLING ----
+        function mergeCapturedAudio() {
+        const out = new Float32Array(totalCapturedSamples);
+        let offset = 0;
+        for (const chunk of capturedChunks) {
+        out.set(chunk, offset);
+        offset += chunk.length;
+        }
+        return out;
+        }
+
+        async function sendLiveCheck(isFinal) {
+        if (requestInFlight || totalCapturedSamples === 0 || !audioCtx) return;
+        requestInFlight = true;
+        setAppState("processing", isFinal ? "Finalizing..." : "Analyzing...");
+
+        try {
+        const pcm = mergeCapturedAudio();
+        const sr = Math.round(audioCtx.sampleRate);
+        const resp = await fetch(`/api/recognize/live?sr=${sr}&final=${isFinal ? 1 : 0}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: pcm.buffer
+        });
+        const data = await resp.json();
+        renderResult(data);
+
+        if (data.status === "Recognized") {
+        recognizedThisSession = true;
+        stopListening(false);
+        setAppState("recognized", "Recognized");
+        showToast(`Recognized: ${data.candidates[0].title}`);
+        } else if (isFinal) {
+        stopListening(false);
+        setAppState("rejected", "Not Recognized");
+        } else if (isListening) {
+        setAppState("listening", "Keep Listening");
+        }
+        } catch (e) {
+        showToast("Error communicating with ECHO engine.");
+        stopListening(false);
+        } finally {
+        requestInFlight = false;
+        }
+        }
+
+        async function startListening() {
+        if (isListening) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast("Microphone API requires Chrome/Edge on localhost.");
+        return;
+        }
+
+        try {
+        // Disable speech noise suppression so musical harmonics stay intact!
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+        channelCount: 1,
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false
+        }
+        });
+
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioCtx();
+        if (audioCtx.state === "suspended") await audioCtx.resume();
+
+        const source = audioCtx.createMediaStreamSource(mediaStream);
+        scriptNode = audioCtx.createScriptProcessor(4096, 1, 1);
+        silentGain = audioCtx.createGain();
+        silentGain.gain.value = 0;
+
+        capturedChunks = [];
+        totalCapturedSamples = 0;
+        recognizedThisSession = false;
+        isListening = true;
+        listenStartTime = performance.now();
+
+        scriptNode.onaudioprocess = (ev) => {
+        if (!isListening) return;
+        const input = ev.inputBuffer.getChannelData(0);
+        const copy = new Float32Array(input.length);
+        copy.set(input);
+        capturedChunks.push(copy);
+        totalCapturedSamples += copy.length;
+
+        // RMS level meter
+        let sumSq = 0;
+        for (let i = 0; i < copy.length; i++) sumSq += copy[i] * copy[i];
+        const rms = Math.sqrt(sumSq / copy.length);
+        const pct = Math.min(100, Math.round(rms * 380));
+        $("meterFill").style.width = pct + "%";
+        };
+
+        source.connect(scriptNode);
+        scriptNode.connect(silentGain);
+        silentGain.connect(audioCtx.destination);
+
+        $("micBtn").classList.add("active");
+        $("micBtnLabel").textContent = "Stop Listening";
+        $("micIcon").innerHTML = "&#9632;";
+        $("liveHint").textContent = "Listening to microphone... play music near your laptop";
+        setAppState("listening", "Listening");
+
+        uiTimer = setInterval(() => {
+        if (!isListening) return;
+        const elapsed = (performance.now() - listenStartTime) / 1000;
+        $("liveTimer").textContent = `${Math.min(elapsed, MAX_LISTEN_SEC).toFixed(1)}s / ${MAX_LISTEN_SEC.toFixed(1)}s`;
+        }, 100);
+
+        pollTimer = setInterval(() => {
+        if (!isListening) return;
+        const elapsed = (performance.now() - listenStartTime) / 1000;
+        if (elapsed >= MAX_LISTEN_SEC) {
+        sendLiveCheck(true);
+        } else if (elapsed >= MIN_POLL_SEC) {
+        sendLiveCheck(false);
+        }
+        }, POLL_INTERVAL_MS);
+        } catch (err) {
+        showToast("Microphone permission denied or no mic found.");
+        setAppState("rejected", "Mic Error");
+        }
+        }
+
+        function stopListening(triggerFinalCheck) {
+        const elapsed = listenStartTime ? (performance.now() - listenStartTime) / 1000 : 0;
+        const savedCtx = audioCtx;
+        const shouldFinalize = triggerFinalCheck && !recognizedThisSession && elapsed >= 1.8 && totalCapturedSamples > 0;
+
+        isListening = false;
+        clearInterval(pollTimer);
+        clearInterval(uiTimer);
+        pollTimer = null;
+        uiTimer = null;
+
+        if (scriptNode) { try { scriptNode.disconnect(); } catch (_) {} scriptNode = null; }
+        if (silentGain) { try { silentGain.disconnect(); } catch (_) {} silentGain = null; }
+        if (mediaStream) { mediaStream.getTracks().forEach((t) => t.stop()); mediaStream = null; }
+
+        $("micBtn").classList.remove("active");
+        $("micBtnLabel").textContent = "Start Listening";
+        $("micIcon").innerHTML = "&#127908;";
+        $("meterFill").style.width = "0%";
+        $("liveHint").textContent = "Press Start and play a song from the local library";
+
+        if (shouldFinalize) {
+        audioCtx = savedCtx;
+        sendLiveCheck(true).finally(() => {
+        if (audioCtx) { try { audioCtx.close(); } catch (_) {} audioCtx = null; }
+        });
+        } else {
+        if (savedCtx) { try { savedCtx.close(); } catch (_) {} }
+        audioCtx = null;
+        if (!recognizedThisSession) setAppState("", "Idle");
+        }
+        }
+
+        $("micBtn").addEventListener("click", () => {
+        if (isListening) stopListening(true);
+        else startListening();
+        });
+
+        // ---- OFFLINE WAV FILE QUERY ----
+        $("offlineTestBtn").addEventListener("click", async () => {
+        const input = $("offlineWavInput");
+        if (!input.files || !input.files[0]) {
+        showToast("Select a .wav file to test offline recognition.");
+        return;
+        }
+        const btn = $("offlineTestBtn");
+        btn.disabled = true;
+        btn.textContent = "Analyzing...";
+        setAppState("processing", "Processing WAV");
+        try {
+        const buf = await input.files[0].arrayBuffer();
+        const resp = await fetch("/api/recognize/wav", {
+        method: "POST",
+        headers: { "Content-Type": "audio/wav" },
+        body: buf
+        });
+        const data = await resp.json();
+        renderResult(data);
+        setAppState(data.status === "Recognized" ? "recognized" : "rejected", data.status);
+        } catch (e) {
+        showToast("Offline WAV recognition failed.");
+        setAppState("rejected", "Error");
+        } finally {
+        btn.disabled = false;
+        btn.textContent = "Recognize WAV";
+        }
+        });
+
+        // ---- BENCHMARK: INVERTED INDEX VS LINEAR SCAN ----
+        $("benchBtn").addEventListener("click", async () => {
+        const btn = $("benchBtn");
+        btn.disabled = true;
+        btn.textContent = "Running...";
+        try {
+        const resp = await fetch("/api/benchmark", { method: "POST" });
+        const data = await resp.json();
+        if (data.error) {
+        showToast(data.error);
+        return;
+        }
+        $("benchIdxMs").textContent = `${Number(data.indexLatencyMs).toFixed(3)} ms (${data.indexMatchedTitle})`;
+        $("benchLinMs").textContent = `${Number(data.linearLatencyMs).toFixed(3)} ms (${data.linearMatchedTitle})`;
+
+        const maxMs = Math.max(data.indexLatencyMs, data.linearLatencyMs, 0.001);
+        $("benchIdxBar").style.width = Math.max(4, (data.indexLatencyMs / maxMs) * 100) + "%";
+        $("benchLinBar").style.width = Math.max(4, (data.linearLatencyMs / maxMs) * 100) + "%";
+
+        $("benchSummary").innerHTML = `
+        <div class="speedup-banner">
+        &#9889; Inverted Hash Index is ${Number(data.speedupFactor).toFixed(1)}x faster than Linear Scan
+        </div>
+        <p class="card-sub" style="margin-top:8px;">
+        Evaluated across <strong>${Number(data.totalStoredPostings).toLocaleString()}</strong> stored postings using
+        <strong>${Number(data.queryFingerprints).toLocaleString()}</strong> query fingerprints.
+        </p>
+        `;
+        } catch (e) {
+        showToast("Benchmark request failed.");
+        } finally {
+        btn.disabled = false;
+        btn.textContent = "Run Benchmark";
+        }
+        });
+
+        // Initial load
+        refreshLibrary();
+        })();
+    </script>
+</body>
+</html>
